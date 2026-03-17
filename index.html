@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>処理能力計算ツール</title>
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#1d4ed8">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="処理能力計算">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --blue: #1d4ed8;
+      --blue-dark: #1e3a8a;
+      --blue-light: #eff6ff;
+      --blue-border: #bfdbfe;
+      --text: #0f172a;
+      --text-sub: #64748b;
+      --border: #e2e8f0;
+      --bg: #f1f5f9;
+      --white: #ffffff;
+      --red: #ef4444;
+      --red-bg: #fef2f2;
+      --red-border: #fecaca;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      min-height: 100dvh;
+    }
+
+    /* Header */
+    header {
+      background: var(--blue);
+      color: var(--white);
+      padding: 16px 20px env(safe-area-inset-top, 0px);
+      padding-top: calc(16px + env(safe-area-inset-top, 0px));
+      text-align: center;
+    }
+    header h1 { font-size: 17px; font-weight: 600; letter-spacing: 0.03em; }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      background: var(--blue-dark);
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+
+    .tab {
+      flex: 1;
+      padding: 11px 8px;
+      color: rgba(255,255,255,0.6);
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      transition: color 0.15s;
+      user-select: none;
+      text-align: center;
+    }
+    .tab.active { color: #fff; border-bottom-color: #60a5fa; }
+
+    /* Panels */
+    .panel { display: none; padding: 20px 16px; }
+    .panel.active { display: block; }
+
+    /* Card */
+    .card {
+      background: var(--white);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      margin-bottom: 14px;
+    }
+    .card-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-sub);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* Fields */
+    .field { margin-bottom: 18px; }
+    .field:last-child { margin-bottom: 0; }
+    .field label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-sub);
+      margin-bottom: 6px;
+    }
+    .field input {
+      width: 100%;
+      padding: 13px 16px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 22px;
+      font-weight: 500;
+      color: var(--text);
+      background: #f8fafc;
+      outline: none;
+      transition: border-color 0.2s, background 0.2s;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    .field input:focus {
+      border-color: var(--blue);
+      background: var(--white);
+    }
+    .field input.error { border-color: var(--red); background: var(--red-bg); }
+    .hint {
+      font-size: 12px;
+      color: #94a3b8;
+      margin-top: 5px;
+    }
+    .error-msg {
+      display: none;
+      font-size: 12px;
+      color: var(--red);
+      margin-top: 5px;
+    }
+    .error-msg.show { display: block; }
+
+    /* Result */
+    .result-card { background: var(--blue-light); border: 1.5px solid var(--blue-border); }
+    .result-card .card-title { color: var(--blue); border-bottom-color: var(--blue-border); }
+    .result-number {
+      font-size: 56px;
+      font-weight: 700;
+      color: var(--blue);
+      text-align: center;
+      line-height: 1;
+      padding: 12px 0 4px;
+      letter-spacing: -1px;
+    }
+    .result-unit { text-align: center; font-size: 14px; color: var(--text-sub); margin-bottom: 8px; }
+
+    /* Sub result text */
+    .result-sub {
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-sub);
+      margin-top: 4px;
+      padding-bottom: 4px;
+      min-height: 20px;
+    }
+
+    /* Volume bar chart */
+    .vol-bar-wrap {
+      display: flex;
+      gap: 24px;
+      align-items: flex-end;
+      justify-content: center;
+      margin: 16px 0 8px;
+      padding: 0 20px;
+    }
+    .vol-bar-col { text-align: center; flex: 1; max-width: 80px; }
+    .vol-bar {
+      background: var(--blue);
+      border-radius: 6px 6px 0 0;
+      width: 100%;
+      min-height: 4px;
+      transition: height 0.4s ease;
+    }
+    .vol-bar.after { background: #22c55e; }
+    .vol-bar-label { font-size: 12px; color: var(--text-sub); margin-top: 6px; }
+    .vol-bar-val { font-size: 13px; font-weight: 600; color: var(--text); margin-top: 2px; }
+
+    /* Clear button */
+    .btn-clear {
+      width: 100%;
+      padding: 14px;
+      background: var(--white);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 15px;
+      color: var(--text-sub);
+      cursor: pointer;
+      transition: background 0.15s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .btn-clear:active { background: var(--border); }
+
+    /* Install banner (iOS) */
+    .install-banner {
+      display: none;
+      margin: 0 0 14px;
+      background: #f0fdf4;
+      border: 1.5px solid #bbf7d0;
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-size: 13px;
+      color: #166534;
+      line-height: 1.5;
+    }
+    .install-banner.show { display: block; }
+    .install-banner strong { display: block; margin-bottom: 2px; font-size: 14px; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>処理能力計算ツール</h1>
+  </header>
+
+  <nav class="tabs">
+    <div class="tab active" data-panel="processor">処理量</div>
+    <div class="tab" data-panel="volume">減容率</div>
+    <div class="tab" data-panel="moisture">含水率</div>
+    <div class="tab" data-panel="separator">選別率</div>
+  </nav>
+
+  <!-- 処理量 -->
+  <div id="processor" class="panel active">
+
+    <div class="install-banner" id="installBanner">
+      <strong>ホーム画面に追加できます</strong>
+      Safari下部の共有ボタン →「ホーム画面に追加」
+    </div>
+
+    <div class="card">
+      <div class="card-title">入力</div>
+
+      <div class="field">
+        <label>処理時間（分.秒）</label>
+        <input type="number" id="time" inputmode="decimal" placeholder="0.00" step="0.01" min="0">
+        <div class="hint">例：2分50秒 → 2.50 と入力（.以降は秒）</div>
+        <div class="error-msg" id="timeError">秒は 00〜59 で入力してください</div>
+      </div>
+
+      <div class="field">
+        <label>排出重量（kg）</label>
+        <input type="number" id="weight" inputmode="decimal" placeholder="0.0" step="0.1" min="0">
+      </div>
+    </div>
+
+    <div class="card result-card">
+      <div class="card-title">1時間あたり処理量</div>
+      <div class="result-number" id="result">—</div>
+      <div class="result-unit">kg / h</div>
+    </div>
+
+    <button class="btn-clear" onclick="clearInputs()">クリア</button>
+  </div>
+
+  <!-- 減容率 -->
+  <div id="volume" class="panel">
+
+    <div class="card">
+      <div class="card-title">減容率</div>
+      <div class="field">
+        <label>処理前（フレコン袋数）</label>
+        <input type="number" id="vol-before" inputmode="decimal" placeholder="0" step="1" min="0">
+      </div>
+      <div class="field">
+        <label>処理後（フレコン袋数）</label>
+        <input type="number" id="vol-after" inputmode="decimal" placeholder="0" step="1" min="0">
+      </div>
+    </div>
+
+    <div class="card result-card">
+      <div class="card-title">減容率</div>
+      <div class="result-number" id="vol-result">—</div>
+      <div class="result-unit">%</div>
+      <div class="vol-bar-wrap" id="vol-bar-wrap" style="display:none">
+        <div class="vol-bar-col">
+          <div class="vol-bar" id="bar-before" style="height:80px"></div>
+          <div class="vol-bar-label">処理前</div>
+          <div class="vol-bar-val" id="bar-before-val">—袋</div>
+        </div>
+        <div class="vol-bar-col">
+          <div class="vol-bar after" id="bar-after" style="height:4px"></div>
+          <div class="vol-bar-label">処理後</div>
+          <div class="vol-bar-val" id="bar-after-val">—袋</div>
+        </div>
+      </div>
+      <div class="result-sub" id="vol-sub"></div>
+    </div>
+
+    <!-- 嵩比重 -->
+    <div class="card">
+      <div class="card-title">嵩比重（フレコン換算）</div>
+      <div class="field">
+        <label>フレコン1袋の重量（kg）</label>
+        <input type="number" id="flecon-weight" inputmode="decimal" placeholder="0" step="0.1" min="0">
+        <div class="hint">1袋 = 1m³ として計算</div>
+      </div>
+    </div>
+
+    <div class="card result-card">
+      <div class="card-title">嵩比重</div>
+      <div class="result-number" id="density-result">—</div>
+      <div class="result-unit">kg / m³</div>
+    </div>
+
+    <button class="btn-clear" onclick="clearVolume()">クリア</button>
+  </div>
+
+  <!-- 含水率 -->
+  <div id="moisture" class="panel">
+
+    <div class="card">
+      <div class="card-title">入力</div>
+      <div class="field">
+        <label>処理直後の重量（kg）</label>
+        <input type="number" id="moisture-wet" inputmode="decimal" placeholder="0.0" step="0.1" min="0">
+      </div>
+      <div class="field">
+        <label>完全乾燥後の重量（kg）</label>
+        <input type="number" id="moisture-dry" inputmode="decimal" placeholder="0.0" step="0.1" min="0">
+      </div>
+    </div>
+
+    <div class="card result-card">
+      <div class="card-title">含水率</div>
+      <div class="result-number" id="moisture-result">—</div>
+      <div class="result-unit">%</div>
+      <div class="result-sub" id="moisture-sub"></div>
+    </div>
+
+    <button class="btn-clear" onclick="clearMoisture()">クリア</button>
+  </div>
+
+  <!-- 選別率 -->
+  <div id="separator" class="panel">
+
+    <div class="card">
+      <div class="card-title">入力</div>
+      <div class="field">
+        <label>メイン材料の重量（kg）</label>
+        <input type="number" id="sep-main" inputmode="decimal" placeholder="0.0" step="0.1" min="0">
+        <div class="hint">手選別後のメイン材料</div>
+      </div>
+      <div class="field">
+        <label>混入材料の重量（kg）</label>
+        <input type="number" id="sep-mix" inputmode="decimal" placeholder="0.0" step="0.1" min="0">
+        <div class="hint">手選別後の混入材料</div>
+      </div>
+    </div>
+
+    <div class="card result-card">
+      <div class="card-title">選別率</div>
+      <div class="result-number" id="sep-result">—</div>
+      <div class="result-unit">%</div>
+      <div class="result-sub" id="sep-sub"></div>
+    </div>
+
+    <button class="btn-clear" onclick="clearSeparator()">クリア</button>
+  </div>
+
+  <script>
+    // --- Tab switching ---
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        const target = tab.dataset.panel;
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById(target)?.classList.add('active');
+      });
+    });
+
+    // --- 処理量 ---
+    const timeInput   = document.getElementById('time');
+    const weightInput = document.getElementById('weight');
+    const resultEl    = document.getElementById('result');
+    const timeError   = document.getElementById('timeError');
+
+    function calculate() {
+      const timeVal   = parseFloat(timeInput.value);
+      const weightVal = parseFloat(weightInput.value);
+      timeInput.classList.remove('error');
+      timeError.classList.remove('show');
+      if (isNaN(timeVal) || isNaN(weightVal) || timeVal <= 0 || weightVal <= 0) {
+        resultEl.textContent = '—';
+        return;
+      }
+      const minutes = Math.floor(timeVal);
+      const seconds = Math.round((timeVal - minutes) * 100);
+      if (seconds > 59) {
+        timeInput.classList.add('error');
+        timeError.classList.add('show');
+        resultEl.textContent = '—';
+        return;
+      }
+      const totalHours = (minutes + seconds / 60) / 60;
+      resultEl.textContent = (weightVal / totalHours).toFixed(1);
+    }
+
+    timeInput.addEventListener('input', calculate);
+    weightInput.addEventListener('input', calculate);
+
+    function clearInputs() {
+      timeInput.value = weightInput.value = '';
+      resultEl.textContent = '—';
+      timeInput.classList.remove('error');
+      timeError.classList.remove('show');
+      timeInput.focus();
+    }
+
+    // --- 減容率 ---
+    const volBeforeInput = document.getElementById('vol-before');
+    const volAfterInput  = document.getElementById('vol-after');
+    const volResult      = document.getElementById('vol-result');
+    const volSub         = document.getElementById('vol-sub');
+    const volBarWrap     = document.getElementById('vol-bar-wrap');
+    const barBefore      = document.getElementById('bar-before');
+    const barAfter       = document.getElementById('bar-after');
+    const barBeforeVal   = document.getElementById('bar-before-val');
+    const barAfterVal    = document.getElementById('bar-after-val');
+
+    function calcVolume() {
+      const b = parseFloat(volBeforeInput.value);
+      const a = parseFloat(volAfterInput.value);
+      if (isNaN(b) || isNaN(a) || b <= 0 || a < 0) {
+        volResult.textContent = '—';
+        volSub.textContent = '';
+        volBarWrap.style.display = 'none';
+        return;
+      }
+      if (a > b) {
+        volResult.textContent = '—';
+        volSub.textContent = '処理後は処理前以下の値を入力してください';
+        volBarWrap.style.display = 'none';
+        return;
+      }
+      const rate = (b - a) / b * 100;
+      volResult.textContent = rate.toFixed(1);
+      volSub.textContent = `${b}袋 → ${a}袋（${b - a}袋分 削減）`;
+      volBarWrap.style.display = 'flex';
+      barBefore.style.height = '80px';
+      barAfter.style.height  = Math.max(4, Math.round(80 * a / b)) + 'px';
+      barBeforeVal.textContent = b + '袋';
+      barAfterVal.textContent  = a + '袋';
+    }
+
+    volBeforeInput.addEventListener('input', calcVolume);
+    volAfterInput.addEventListener('input', calcVolume);
+
+    // --- 嵩比重 ---
+    const fleconWeightInput = document.getElementById('flecon-weight');
+    const densityResult     = document.getElementById('density-result');
+
+    function calcDensity() {
+      const w = parseFloat(fleconWeightInput.value);
+      densityResult.textContent = (isNaN(w) || w <= 0) ? '—' : w.toFixed(1);
+    }
+
+    fleconWeightInput.addEventListener('input', calcDensity);
+
+    function clearVolume() {
+      [volBeforeInput, volAfterInput, fleconWeightInput].forEach(el => el.value = '');
+      volResult.textContent = densityResult.textContent = '—';
+      volSub.textContent = '';
+      volBarWrap.style.display = 'none';
+      volBeforeInput.focus();
+    }
+
+    // --- 含水率 ---
+    const moistureWetInput = document.getElementById('moisture-wet');
+    const moistureDryInput = document.getElementById('moisture-dry');
+    const moistureResult   = document.getElementById('moisture-result');
+    const moistureSub      = document.getElementById('moisture-sub');
+
+    function calcMoisture() {
+      const wet = parseFloat(moistureWetInput.value);
+      const dry = parseFloat(moistureDryInput.value);
+      if (isNaN(wet) || isNaN(dry) || wet <= 0 || dry <= 0) {
+        moistureResult.textContent = '—';
+        moistureSub.textContent = '';
+        return;
+      }
+      if (dry > wet) {
+        moistureResult.textContent = '—';
+        moistureSub.textContent = '乾燥後の重量は処理直後以下を入力してください';
+        return;
+      }
+      const waterKg = wet - dry;
+      moistureResult.textContent = ((wet - dry) / wet * 100).toFixed(1);
+      moistureSub.textContent = `水分量 ${waterKg.toFixed(1)} kg（乾燥で ${waterKg.toFixed(1)} kg 減）`;
+    }
+
+    moistureWetInput.addEventListener('input', calcMoisture);
+    moistureDryInput.addEventListener('input', calcMoisture);
+
+    function clearMoisture() {
+      moistureWetInput.value = moistureDryInput.value = '';
+      moistureResult.textContent = '—';
+      moistureSub.textContent = '';
+      moistureWetInput.focus();
+    }
+
+    // --- 選別率 ---
+    const sepMainInput = document.getElementById('sep-main');
+    const sepMixInput  = document.getElementById('sep-mix');
+    const sepResult    = document.getElementById('sep-result');
+    const sepSub       = document.getElementById('sep-sub');
+
+    function calcSeparation() {
+      const main  = parseFloat(sepMainInput.value);
+      const mix   = parseFloat(sepMixInput.value);
+      const total = (isNaN(main) ? 0 : main) + (isNaN(mix) ? 0 : mix);
+      if (isNaN(main) || isNaN(mix) || main < 0 || mix < 0 || total <= 0) {
+        sepResult.textContent = '—';
+        sepSub.textContent = '';
+        return;
+      }
+      const rate = main / total * 100;
+      sepResult.textContent = rate.toFixed(1);
+      sepSub.textContent = `合計 ${total.toFixed(1)} kg　混入率 ${(100 - rate).toFixed(1)}%`;
+    }
+
+    sepMainInput.addEventListener('input', calcSeparation);
+    sepMixInput.addEventListener('input', calcSeparation);
+
+    function clearSeparator() {
+      sepMainInput.value = sepMixInput.value = '';
+      sepResult.textContent = '—';
+      sepSub.textContent = '';
+      sepMainInput.focus();
+    }
+
+    // --- iOS install banner ---
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const isStandalone = window.navigator.standalone;
+    if (isIOS && !isStandalone) {
+      document.getElementById('installBanner').classList.add('show');
+    }
+
+    // --- Service Worker ---
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  </script>
+</body>
+</html>
