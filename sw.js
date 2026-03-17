@@ -1,4 +1,4 @@
-const CACHE = 'processing-calc-v1';
+const CACHE = 'processing-calc-v2';
 const ASSETS = [
   './',
   './index.html',
