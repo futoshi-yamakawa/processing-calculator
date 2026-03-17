@@ -139,6 +139,14 @@
     }
     .error-msg.show { display: block; }
 
+    /* Moisture note */
+    .moisture-note {
+      font-size: 11px;
+      color: #94a3b8;
+      margin-bottom: 12px;
+      line-height: 1.5;
+    }
+
     /* Result */
     .result-card { background: var(--blue-light); border: 1.5px solid var(--blue-border); }
     .result-card .card-title { color: var(--blue); border-bottom-color: var(--blue-border); }
@@ -317,8 +325,10 @@
   <!-- 含水率 -->
   <div id="moisture" class="panel">
 
+    <!-- 乾量基準 -->
     <div class="card">
-      <div class="card-title">入力</div>
+      <div class="card-title">乾量基準（Dry Basis）</div>
+      <p class="moisture-note">木材・紙・食品・繊維など。乾燥重量を基準に水分量の割合を表す。JIS 規格での標準的な計算方法。</p>
       <div class="field">
         <label>処理直後の重量（kg）</label>
         <input type="number" id="moisture-wet" inputmode="decimal" placeholder="0.0" step="0.1" min="0">
@@ -330,10 +340,31 @@
     </div>
 
     <div class="card result-card">
-      <div class="card-title">含水率</div>
+      <div class="card-title">含水率（乾量基準）</div>
       <div class="result-number" id="moisture-result">—</div>
       <div class="result-unit">%</div>
       <div class="result-sub" id="moisture-sub"></div>
+    </div>
+
+    <!-- 湿量基準 -->
+    <div class="card">
+      <div class="card-title">湿量基準（Wet Basis）</div>
+      <p class="moisture-note">廃棄物・農産物・土壌など。元の重量（湿重量）を基準に水分量の割合を表す。一般的な含水率表示に使われる。</p>
+      <div class="field">
+        <label>処理直後の重量（kg）</label>
+        <input type="number" id="moisture2-wet" inputmode="decimal" placeholder="0.0" step="0.1" min="0">
+      </div>
+      <div class="field">
+        <label>完全乾燥後の重量（kg）</label>
+        <input type="number" id="moisture2-dry" inputmode="decimal" placeholder="0.0" step="0.1" min="0">
+      </div>
+    </div>
+
+    <div class="card result-card">
+      <div class="card-title">含水率（湿量基準）</div>
+      <div class="result-number" id="moisture2-result">—</div>
+      <div class="result-unit">%</div>
+      <div class="result-sub" id="moisture2-sub"></div>
     </div>
 
     <button class="btn-clear" onclick="clearMoisture()">クリア</button>
@@ -474,7 +505,7 @@
       volBeforeInput.focus();
     }
 
-    // --- 含水率 ---
+    // --- 含水率（乾量基準）---
     const moistureWetInput = document.getElementById('moisture-wet');
     const moistureDryInput = document.getElementById('moisture-dry');
     const moistureResult   = document.getElementById('moisture-result');
@@ -494,17 +525,45 @@
         return;
       }
       const waterKg = wet - dry;
-      moistureResult.textContent = ((wet - dry) / wet * 100).toFixed(1);
-      moistureSub.textContent = `水分量 ${waterKg.toFixed(1)} kg（乾燥で ${waterKg.toFixed(1)} kg 減）`;
+      moistureResult.textContent = (waterKg / dry * 100).toFixed(1);
+      moistureSub.textContent = `水分量 ${waterKg.toFixed(1)} kg（乾燥重量 ${dry.toFixed(1)} kg 基準）`;
     }
 
     moistureWetInput.addEventListener('input', calcMoisture);
     moistureDryInput.addEventListener('input', calcMoisture);
 
+    // --- 含水率（湿量基準）---
+    const moisture2WetInput = document.getElementById('moisture2-wet');
+    const moisture2DryInput = document.getElementById('moisture2-dry');
+    const moisture2Result   = document.getElementById('moisture2-result');
+    const moisture2Sub      = document.getElementById('moisture2-sub');
+
+    function calcMoisture2() {
+      const wet = parseFloat(moisture2WetInput.value);
+      const dry = parseFloat(moisture2DryInput.value);
+      if (isNaN(wet) || isNaN(dry) || wet <= 0 || dry <= 0) {
+        moisture2Result.textContent = '—';
+        moisture2Sub.textContent = '';
+        return;
+      }
+      if (dry > wet) {
+        moisture2Result.textContent = '—';
+        moisture2Sub.textContent = '乾燥後の重量は処理直後以下を入力してください';
+        return;
+      }
+      const waterKg = wet - dry;
+      moisture2Result.textContent = (waterKg / wet * 100).toFixed(1);
+      moisture2Sub.textContent = `水分量 ${waterKg.toFixed(1)} kg（湿重量 ${wet.toFixed(1)} kg 基準）`;
+    }
+
+    moisture2WetInput.addEventListener('input', calcMoisture2);
+    moisture2DryInput.addEventListener('input', calcMoisture2);
+
     function clearMoisture() {
       moistureWetInput.value = moistureDryInput.value = '';
-      moistureResult.textContent = '—';
-      moistureSub.textContent = '';
+      moisture2WetInput.value = moisture2DryInput.value = '';
+      moistureResult.textContent = moisture2Result.textContent = '—';
+      moistureSub.textContent = moisture2Sub.textContent = '';
       moistureWetInput.focus();
     }
 
