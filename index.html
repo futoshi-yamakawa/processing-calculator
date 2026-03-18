@@ -301,6 +301,7 @@
         </div>
       </div>
       <div class="result-sub" id="vol-sub"></div>
+      <div class="result-sub" id="vol-weight-sub"></div>
     </div>
 
     <!-- 嵩比重 -->
@@ -309,7 +310,7 @@
       <div class="field">
         <label>フレコン1袋の重量（kg）</label>
         <input type="number" id="flecon-weight" inputmode="decimal" placeholder="0" step="0.1" min="0">
-        <div class="hint">1袋 = 1m³ として計算</div>
+        <div class="hint">1袋 = 1m³ として計算。袋数と組み合わせると処理前後の総重量も表示されます。</div>
       </div>
     </div>
 
@@ -458,18 +459,22 @@
     const barBeforeVal   = document.getElementById('bar-before-val');
     const barAfterVal    = document.getElementById('bar-after-val');
 
+    const volWeightSub = document.getElementById('vol-weight-sub');
+
     function calcVolume() {
       const b = parseFloat(volBeforeInput.value);
       const a = parseFloat(volAfterInput.value);
       if (isNaN(b) || isNaN(a) || b <= 0 || a < 0) {
         volResult.textContent = '—';
         volSub.textContent = '';
+        volWeightSub.textContent = '';
         volBarWrap.style.display = 'none';
         return;
       }
       if (a > b) {
         volResult.textContent = '—';
         volSub.textContent = '処理後は処理前以下の値を入力してください';
+        volWeightSub.textContent = '';
         volBarWrap.style.display = 'none';
         return;
       }
@@ -481,6 +486,15 @@
       barAfter.style.height  = Math.max(4, Math.round(80 * a / b)) + 'px';
       barBeforeVal.textContent = b + '袋';
       barAfterVal.textContent  = a + '袋';
+
+      const fw = parseFloat(fleconWeightInput.value);
+      if (!isNaN(fw) && fw > 0) {
+        const beforeKg = b * fw;
+        const afterKg  = a * fw;
+        volWeightSub.textContent = `重量換算：約${beforeKg.toFixed(0)}kg → 約${afterKg.toFixed(0)}kg（約${(beforeKg - afterKg).toFixed(0)}kg 削減）`;
+      } else {
+        volWeightSub.textContent = '';
+      }
     }
 
     volBeforeInput.addEventListener('input', calcVolume);
@@ -493,6 +507,7 @@
     function calcDensity() {
       const w = parseFloat(fleconWeightInput.value);
       densityResult.textContent = (isNaN(w) || w <= 0) ? '—' : w.toFixed(1);
+      calcVolume();
     }
 
     fleconWeightInput.addEventListener('input', calcDensity);
@@ -501,6 +516,7 @@
       [volBeforeInput, volAfterInput, fleconWeightInput].forEach(el => el.value = '');
       volResult.textContent = densityResult.textContent = '—';
       volSub.textContent = '';
+      volWeightSub.textContent = '';
       volBarWrap.style.display = 'none';
       volBeforeInput.focus();
     }
